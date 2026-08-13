@@ -1,3 +1,4 @@
+import { kv_token_load, kv_token_store, un_b64 } from "./token";
 import { IgError } from "./types";
 import type { Env, IgAccount, IgToken } from "./types";
 
@@ -6,51 +7,12 @@ export { IgError };
 const API = "https://graph.instagram.com/v26.0";
 const TOKEN_TTL = 5184000;
 
-async function derive_key(env: Env): Promise<CryptoKey> {
-	const hex = env.IG_AES_KEY.replace(/-/g, "").padEnd(64, "0").slice(0, 64);
-	const raw = new Uint8Array(32);
-	for (let i = 0; i < 32; i++) {
-		raw[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-	}
-	return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, [
-		"encrypt",
-		"decrypt",
-	]);
-}
-
 export async function store_token(env: Env, uid: string, t: IgToken): Promise<void> {
-	const key = await derive_key(env);
-	const iv = crypto.getRandomValues(new Uint8Array(12));
-	const enc = new Uint8Array(
-		await crypto.subtle.encrypt(
-			{ name: "AES-GCM", iv },
-			key,
-			new TextEncoder().encode(JSON.stringify(t)),
-		),
-	);
-	const blob = new Uint8Array(iv.length + enc.length);
-	blob.set(iv);
-	blob.set(enc, iv.length);
-	await env.OAUTH_KV.put(`ig:${uid}`, base64(blob));
+	await kv_token_store(env, `ig:${uid}`, t);
 }
 
 export async function load_token(env: Env, uid: string): Promise<IgToken | null> {
-	const raw = await env.OAUTH_KV.get(`ig:${uid}`);
-	if (!raw) return null;
-	try {
-		const key = await derive_key(env);
-		const blob = unbase64(raw);
-		const iv = blob.slice(0, 12);
-		const data = blob.slice(12);
-		const dec = await crypto.subtle.decrypt(
-			{ name: "AES-GCM", iv },
-			key,
-			data,
-		);
-		return JSON.parse(new TextDecoder().decode(dec));
-	} catch {
-		return null;
-	}
+	return kv_token_load<IgToken>(env, `ig:${uid}`);
 }
 
 export async function get_token(env: Env, uid: string): Promise<IgToken> {
@@ -203,7 +165,7 @@ export async function store_image(
 			b64 = b64.slice(b64.indexOf(",") + 1);
 		}
 	}
-	const bytes = unbase64(b64.replace(/\s/g, ""));
+	const bytes = un_b64(b64.replace(/\s/g, ""));
 	if (bytes.byteLength > 8 * 1024 * 1024) {
 		throw new IgErrorLocal("image larger than 8mb");
 	}
@@ -228,21 +190,4 @@ export async function serve_image(
 			"Cache-Control": "public, max-age=86400",
 		},
 	});
-}
-
-function base64(bytes: Uint8Array): string {
-	let s = "";
-	for (let i = 0; i < bytes.length; i += 0x8000) {
-		s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-	}
-	return btoa(s);
-}
-
-function unbase64(s: string): Uint8Array {
-	const bin = atob(s);
-	const out = new Uint8Array(bin.length);
-	for (let i = 0; i < bin.length; i++) {
-		out[i] = bin.charCodeAt(i);
-	}
-	return out;
 }

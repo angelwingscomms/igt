@@ -15,6 +15,7 @@
 	],
 	"vars": {
 		"BASE_URL": "https://igt.apexlinks.workers.dev",
-		"IG_CLIENT_ID": "placeholder"
+		"IG_CLIENT_ID": "placeholder",
+		"LI_CLIENT_ID": "placeholder"
 	}
 }
