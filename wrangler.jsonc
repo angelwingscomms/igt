@@ -1,0 +1,20 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "igt",
+	"compatibility_date": "2026-08-13",
+	"compatibility_flags": ["nodejs_compat", "nodejs_als"],
+	"main": "src/index.ts",
+	"workers_dev": true,
+	"preview_urls": true,
+	"observability": { "enabled": true },
+	"kv_namespaces": [
+		{
+			"binding": "OAUTH_KV",
+			"id": "cd27ecb41d464fd0a1e7b1edba99dfd8"
+		}
+	],
+	"vars": {
+		"BASE_URL": "https://igt.apexlinks.workers.dev",
+		"IG_CLIENT_ID": "placeholder"
+	}
+}
